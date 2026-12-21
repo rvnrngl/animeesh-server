@@ -1,13 +1,16 @@
 import express from "express";
 import bcrypt from "bcrypt";
+import { requireOwnID, requireUser } from "../middleware/auth.js";
 import { UserModel } from "../models/Users.js";
 
 const router = express.Router();
+router.use(requireUser);
+router.param("userID", requireOwnID);
 
 /*----------------get user info--------------*/
 router.get("/:userID", async (req, res) => {
   try {
-    const user = await UserModel.findById(req.params.userID);
+    const user = await UserModel.findById(req.userID);
 
     if (!user) {
       return res.json({ isSuccess: false, message: "User doesn't exist!" });
@@ -25,10 +28,10 @@ router.get("/:userID", async (req, res) => {
 
 /*----------------update username--------------*/
 router.put("/update/username", async (req, res) => {
-  const { userID, newUsername } = req.body;
+  const { newUsername } = req.body;
 
   try {
-    const user = await UserModel.findById(userID);
+    const user = await UserModel.findById(req.userID);
 
     // check if new username is equal to old username
     if (user.username === newUsername) {
@@ -45,9 +48,9 @@ router.put("/update/username", async (req, res) => {
 
 /*----------------update passsword--------------*/
 router.put("/update/password", async (req, res) => {
-  const { userID, currentPassword, newPassword } = req.body;
+  const { currentPassword, newPassword } = req.body;
   try {
-    const user = await UserModel.findById(userID);
+    const user = await UserModel.findById(req.userID);
 
     // check if current password is not equal to user's password
     const isValid = await bcrypt.compare(currentPassword, user.password);
@@ -68,9 +71,8 @@ router.put("/update/password", async (req, res) => {
 
 /*----------------Delete User--------------*/
 router.delete("/:userID", async (req, res) => {
-  const userID = req.params.userID;
   try {
-    const user = await UserModel.findById(userID);
+    const user = await UserModel.findById(req.userID);
 
     // check if user is not found
     if (!user) {
@@ -78,7 +80,7 @@ router.delete("/:userID", async (req, res) => {
     }
 
     // if found
-    await UserModel.findByIdAndDelete(userID);
+    await UserModel.findByIdAndDelete(req.userID);
 
     return res.json({ message: "User successfully deleted!" });
   } catch (error) {

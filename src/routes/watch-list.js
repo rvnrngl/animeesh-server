@@ -1,14 +1,17 @@
 import express from "express";
 import { META } from "@consumet/extensions";
+import { requireOwnID, requireUser } from "../middleware/auth.js";
 import { UserModel } from "../models/Users.js";
 
 const router = express.Router();
+router.use(requireUser);
+router.param("userID", requireOwnID);
 const anilist = new META.Anilist();
 
 /*-------------------------Retrieve the User's watchlist----------------------------------*/
 router.get("/:userID", async (req, res) => {
   try {
-    const user = await UserModel.findById(req.params.userID);
+    const user = await UserModel.findById(req.userID);
     res.json({ watchList: user?.watchList });
   } catch (error) {
     res.json(error);
@@ -18,7 +21,7 @@ router.get("/:userID", async (req, res) => {
 /*--------------------Retrieve the User's watchlist with its anime info------------------------*/
 router.get("/infos/:userID", async (req, res) => {
   try {
-    const user = await UserModel.findById(req.params.userID);
+    const user = await UserModel.findById(req.userID);
     const userWatchList = user?.watchList;
 
     if (!userWatchList || userWatchList.length === 0) {
@@ -40,9 +43,9 @@ router.get("/infos/:userID", async (req, res) => {
 /*-------------------------Add anime to User's watchlist----------------------------------*/
 router.put("/add", async (req, res) => {
   const LIMIT = 10;
-  const { userID, animeID, title, image, currentEpisodeNumber } = req.body;
+  const { animeID, title, image, currentEpisodeNumber } = req.body;
   try {
-    const user = await UserModel.findById(userID);
+    const user = await UserModel.findById(req.userID);
 
     // check if anime is already in the watchList
     const exists = user.watchList?.some((item) => item.animeID === animeID);
@@ -68,9 +71,9 @@ router.put("/add", async (req, res) => {
 
 /*----------------Update current episode number to anime in User's watchlist--------------*/
 router.put("/update", async (req, res) => {
-  const { userID, animeID, currentEpisodeNumber } = req.body;
+  const { animeID, currentEpisodeNumber } = req.body;
   try {
-    const user = await UserModel.findById(userID);
+    const user = await UserModel.findById(req.userID);
 
     user.watchList.forEach((item) => {
       if (item.animeID === animeID) {
@@ -87,9 +90,9 @@ router.put("/update", async (req, res) => {
 
 /*-------------------------Delete anime to User's watchlist----------------------------------*/
 router.put("/remove", async (req, res) => {
-  const { userID, animeID } = req.body;
+  const { animeID } = req.body;
   try {
-    const user = await UserModel.findById(userID);
+    const user = await UserModel.findById(req.userID);
 
     // check if anime is already in the watchList
     const exists = user.watchList?.some((item) => item.animeID === animeID);
