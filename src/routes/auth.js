@@ -9,55 +9,85 @@ const JWT_SECRET_KEY = process.env.JWT_SECRET_KEY;
 
 const router = express.Router();
 
-/*-------------------------Register User----------------------------------*/
-router.post("/register", async (req, res) => {
+// bcrypt throws on a missing password, and an object as username would be
+// read as a MongoDB query
+const requireCredentials = (req, res, next) => {
   const { username, password } = req.body;
-  const user = await UserModel.findOne({ username });
-
-  if (user) {
-    return res.json({ isSuccess: false, message: "User already exist!" });
+  const isText = (value) => typeof value === "string" && value !== "";
+  if (!isText(username) || !isText(password)) {
+    return res
+      .status(400)
+      .json({ isSuccess: false, message: "Username and password are required!" });
   }
+  next();
+};
 
-  const hashedPassword = await bcrypt.hash(password, 10);
-
-  const currentDate = new Date();
-  const formattedDate = `${
-    currentDate.getMonth() + 1
-  }-${currentDate.getDate()}-${currentDate.getFullYear()}`;
-
-  const newUser = new UserModel({
-    username,
-    password: hashedPassword,
-    joinDate: formattedDate,
+// Express 4 does not catch errors in async routes, they would stop the server
+const sendError = (res, error) => {
+  console.error(error);
+  res.status(500).json({
+    isSuccess: false,
+    message: "Something went wrong. Please try again.",
   });
-  await newUser.save();
+};
 
-  res.json({ isSuccess: true, message: "User registered successfully" });
+/*-------------------------Register User----------------------------------*/
+router.post("/register", requireCredentials, async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    const user = await UserModel.findOne({ username });
+
+    if (user) {
+      return res.json({ isSuccess: false, message: "User already exist!" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const currentDate = new Date();
+    const formattedDate = `${
+      currentDate.getMonth() + 1
+    }-${currentDate.getDate()}-${currentDate.getFullYear()}`;
+
+    const newUser = new UserModel({
+      username,
+      password: hashedPassword,
+      joinDate: formattedDate,
+    });
+    await newUser.save();
+
+    res.json({ isSuccess: true, message: "User registered successfully" });
+  } catch (error) {
+    sendError(res, error);
+  }
 });
 
 /*-------------------------Login User----------------------------------*/
-router.post("/login", async (req, res) => {
-  const { username, password } = req.body;
-  const user = await UserModel.findOne({ username });
+router.post("/login", requireCredentials, async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    const user = await UserModel.findOne({ username });
 
-  if (!user)
-    return res.json({ isSuccess: false, message: "User doesn't exist!" });
+    if (!user)
+      return res.json({ isSuccess: false, message: "User doesn't exist!" });
 
-  const isPasswordValid = await bcrypt.compare(password, user.password);
+    const isPasswordValid = await bcrypt.compare(password, user.password);
 
-  if (!isPasswordValid) {
-    return res.json({ isSuccess: false, message: "Password is incorrect!" });
+    if (!isPasswordValid) {
+      return res.json({ isSuccess: false, message: "Password is incorrect!" });
+    }
+
+    const token = jwt.sign({ id: user._id }, JWT_SECRET_KEY);
+    res.json({
+      isSuccess: true,
+      token,
+      userID: user._id,
+      username: user.username,
+      watchList: user.watchList,
+      message: "Login Successfull!",
+    });
+  } catch (error) {
+    sendError(res, error);
   }
-
-  const token = jwt.sign({ id: user._id }, JWT_SECRET_KEY);
-  res.json({
-    isSuccess: true,
-    token,
-    userID: user._id,
-    username: user.username,
-    watchList: user.watchList,
-    message: "Login Successfull!",
-  });
 });
 
 export { router as authRouter };
